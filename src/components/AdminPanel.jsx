@@ -4,7 +4,7 @@ import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Icon } from './Icons.jsx';
-import { getAdminToken, clearAdminToken } from '../utils/adminAuth.js';
+import { getAdminToken, getAdminSession, clearAdminToken } from '../utils/adminAuth.js';
 import { CONTACT } from '../data.js';
 
 const RANGES = [
@@ -50,14 +50,30 @@ function todayISO() {
 // Blocks rendering of any dashboard content until a token is confirmed to
 // exist — a straight <Navigate> during render, not a post-mount redirect,
 // so a direct /admin visit while logged out never flashes real data.
+// /admin is the admin-only dashboard — a lead manager landing here (e.g. an
+// old bookmark) is bounced to their own /leads dashboard instead.
 export default function AdminPanel() {
   const token = getAdminToken();
   if (!token) return <Navigate to="/login" replace />;
+  const session = getAdminSession();
+  if (session?.role === 'staff') return <Navigate to="/leads" replace />;
+  return <AdminDashboard />;
+}
+
+// /leads — the lead manager's own dashboard, scoped to their category.
+// An admin landing here is sent back to the full /admin dashboard.
+export function LeadPanel() {
+  const token = getAdminToken();
+  if (!token) return <Navigate to="/login" replace />;
+  const session = getAdminSession();
+  if (session?.role === 'admin') return <Navigate to="/admin" replace />;
   return <AdminDashboard />;
 }
 
 function AdminDashboard() {
   const navigate = useNavigate();
+  const session = getAdminSession();
+  const isStaff = session?.role === 'staff';
   const [range, setRange] = useState('today');
   const [customFrom, setCustomFrom] = useState(todayISO());
   const [customTo, setCustomTo] = useState(todayISO());
@@ -288,23 +304,42 @@ function AdminDashboard() {
               <Icon name="passport" size={22} />
             </div>
             <div>
-              <p className="admin-eyebrow">ADMIN DASHBOARD</p>
-              <h1>Contact Submissions</h1>
-              <p className="admin-header-sub">Every enquiry submitted through the site's contact and consultation forms.</p>
+              <p className="admin-eyebrow">{isStaff ? `LEAD MANAGER · ${session.name}` : 'ADMIN DASHBOARD'}</p>
+              <h1>{isStaff ? `${session.category} Leads` : 'Contact Submissions'}</h1>
+              <p className="admin-header-sub">
+                {isStaff
+                  ? `Enquiries submitted for ${session.category} — assigned to your account.`
+                  : "Every enquiry submitted through the site's contact and consultation forms."}
+              </p>
             </div>
           </div>
-          <button className="admin-logout-btn" onClick={logout}>
-            <Icon name="lock" size={14} /> Log Out
-          </button>
+          <div className="admin-header-actions">
+            {!isStaff && (
+              <button className="admin-create-lead-btn" onClick={() => navigate('/admin/leads')}>
+                <Icon name="people" size={14} /> Manage Leads
+              </button>
+            )}
+            <button className="admin-logout-btn" onClick={logout}>
+              <Icon name="lock" size={14} /> Log Out
+            </button>
+          </div>
         </div>
 
         <div className="admin-stats-row">
-          <div className="admin-stat-card admin-stat-total">
+          <div
+            className={`admin-stat-card admin-stat-total ${category === 'All Categories' ? 'admin-stat-active' : ''}`}
+            onClick={() => setCategory('All Categories')}
+          >
             <span className="admin-stat-value">{rows.length}</span>
             <span className="admin-stat-label">Total in range</span>
           </div>
-          {CATEGORIES.slice(1).map((c) => (
-            <div className={`admin-stat-card ${CATEGORY_BADGE_CLASS[c]}`} key={c}>
+          {(isStaff ? [session.category] : CATEGORIES.slice(1)).map((c) => (
+            <div
+              className={`admin-stat-card ${CATEGORY_BADGE_CLASS[c]} ${category === c ? 'admin-stat-active' : ''}`}
+              key={c}
+              style={isStaff ? { cursor: 'default' } : undefined}
+              onClick={() => !isStaff && setCategory(c)}
+            >
               <span className="admin-stat-value">{stats[c]}</span>
               <span className="admin-stat-label">{c}</span>
             </div>
@@ -345,15 +380,17 @@ function AdminDashboard() {
               />
             </div>
 
-            <select
-              className="admin-category-select"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-            >
-              {CATEGORIES.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
+            {!isStaff && (
+              <select
+                className="admin-category-select"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              >
+                {CATEGORIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            )}
 
             <button
               type="button"
@@ -383,6 +420,7 @@ function AdminDashboard() {
             <table className="admin-table">
               <thead>
                 <tr>
+                  <th>S.No</th>
                   <th>Date</th>
                   <th>Time</th>
                   <th>Name</th>
@@ -399,15 +437,16 @@ function AdminDashboard() {
               <tbody>
                 {!loading && visibleRows.length === 0 && (
                   <tr>
-                    <td colSpan={11} className="admin-empty">No submissions match.</td>
+                    <td colSpan={12} className="admin-empty">No submissions match.</td>
                   </tr>
                 )}
-                {visibleRows.map((r) => {
+                {visibleRows.map((r, i) => {
                   const created = new Date(r.created_at);
                   const cat = deriveCategory(r.program);
                   const isChatbot = r.source === 'chatbot';
                   return (
                     <tr key={r.id}>
+                      <td>{i + 1}</td>
                       <td>{created.toLocaleDateString()}</td>
                       <td>{created.toLocaleTimeString()}</td>
                       <td>{[r.salutation, r.first_name, r.last_name].filter(Boolean).join(' ')}</td>
@@ -419,10 +458,10 @@ function AdminDashboard() {
                         </span>
                       </td>
                       <td><span className={`admin-cat-badge ${CATEGORY_BADGE_CLASS[cat]}`}>{cat}</span></td>
-                      <td>{r.program || '—'}</td>
-                      <td>{r.english_level || '—'}</td>
-                      <td>{r.nationality || '—'}</td>
-                      <td>{r.residence || '—'}</td>
+                      <td>{r.program || <span className="admin-na">N/A</span>}</td>
+                      <td>{r.english_level || <span className="admin-na">N/A</span>}</td>
+                      <td>{r.nationality || <span className="admin-na">N/A</span>}</td>
+                      <td>{r.residence || <span className="admin-na">N/A</span>}</td>
                     </tr>
                   );
                 })}

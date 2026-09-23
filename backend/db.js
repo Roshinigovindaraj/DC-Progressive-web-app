@@ -52,6 +52,23 @@ async function init() {
     )
   `);
 
+  // Lead-manager staff accounts — each scoped to one service category, so
+  // their dashboard only ever shows submissions matching that category.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS staff (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      staff_code VARCHAR(20) NOT NULL UNIQUE,
+      first_name VARCHAR(100) NOT NULL,
+      last_name VARCHAR(100) NOT NULL,
+      email VARCHAR(190) NOT NULL UNIQUE,
+      password_hash VARCHAR(255) NOT NULL,
+      phone VARCHAR(30),
+      gender VARCHAR(20),
+      category VARCHAR(40) NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
   console.log(`🗄️  MySQL ready — database "${DB_NAME}" @ ${DB_HOST}:${DB_PORT}`);
 }
 

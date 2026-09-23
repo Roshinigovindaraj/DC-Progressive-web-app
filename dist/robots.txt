@@ -2,5 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /login
 Disallow: /admin
+Disallow: /leads
 
 Sitemap: https://dreamcountryvisas.com/sitemap.xml

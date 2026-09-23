@@ -27,7 +27,9 @@ import RealEstateOverview from './Real Estate/RealEstateOverview.jsx';
 import ResidencyOverview from './Residency/ResidencyOverview.jsx';
 import OtherServiceOverview from './OtherService/OtherServiceOverview.jsx';
 import LoginPage from './components/LoginPage.jsx';
-import AdminPanel from './components/AdminPanel.jsx';
+import AdminPanel, { LeadPanel } from './components/AdminPanel.jsx';
+import AdminLeadsPage from './components/AdminLeadsPage.jsx';
+import AdminLeadDetailPage from './components/AdminLeadDetailPage.jsx';
 import AdminNavbar from './components/AdminNavbar.jsx';
 import ChatBot from './components/ChatBot.jsx';
 import SEO_DATA from './seoData.js';
@@ -66,6 +68,8 @@ const STATIC_PAGE_TITLES = {
   '/contact': 'Contact Us',
   '/login': 'Admin Login',
   '/admin': 'Admin Dashboard',
+  '/admin/leads': 'Lead Managers',
+  '/leads': 'Lead Dashboard',
 };
 
 const DYNAMIC_PAGE_PREFIXES = [
@@ -147,7 +151,7 @@ function SEO() {
 // the rest of the site keeps the full marketing Navbar + Footer.
 function Chrome({ children }) {
   const { pathname } = useLocation();
-  const isAdminArea = pathname === '/login' || pathname.startsWith('/admin');
+  const isAdminArea = pathname === '/login' || pathname.startsWith('/admin') || pathname.startsWith('/leads');
 
   return (
     <>
@@ -212,6 +216,9 @@ export default function App() {
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/admin" element={<AdminPanel />} />
+          <Route path="/admin/leads" element={<AdminLeadsPage />} />
+          <Route path="/admin/leads/:staffCode" element={<AdminLeadDetailPage />} />
+          <Route path="/leads" element={<LeadPanel />} />
         </Routes>
       </Chrome>
     </BrowserRouter>

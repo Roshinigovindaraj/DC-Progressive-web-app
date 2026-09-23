@@ -30,8 +30,13 @@ export default function LoginPage() {
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.ok) {
-        setAdminToken(json.token);
-        navigate('/admin', { replace: true });
+        setAdminToken(json.token, {
+          role: json.role,
+          name: json.name,
+          category: json.category,
+          staffCode: json.staffCode,
+        });
+        navigate(json.role === 'staff' ? '/leads' : '/admin', { replace: true });
       } else {
         setError(json.error || 'Invalid email or password.');
       }

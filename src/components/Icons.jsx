@@ -191,6 +191,26 @@ export function Icon({ name, size = 22 }) {
           <path d="M6 6l12 12M18 6L6 18" />
         </svg>
       );
+    case 'plus':
+      return (
+        <svg {...p}>
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      );
+    case 'edit':
+      return (
+        <svg {...p}>
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
+      );
+    case 'trash':
+      return (
+        <svg {...p}>
+          <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+          <path d="M10 11v6M14 11v6" />
+        </svg>
+      );
     case 'eye':
       return (
         <svg {...p}>
